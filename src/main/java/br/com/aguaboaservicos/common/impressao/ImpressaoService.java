@@ -1,38 +1,41 @@
 package br.com.aguaboaservicos.common.impressao;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.awt.print.PageFormat;
-import java.awt.print.Paper;
 import java.awt.print.Printable;
-import java.awt.print.PrinterJob;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
 
 @Service
 public class ImpressaoService {
 
+    @Autowired
+    private SimpMessagingTemplate messagingTemplate;
+
+    @Async
     public void imprimir(Printable printable) {
-        PrinterJob pj = PrinterJob.getPrinterJob();
-
-        pj.setPrintable(printable, getPageFormat(pj));
-
         try {
-            pj.print();
+            byte[] content = this.renderPrintableToPdf(printable);
+
+            this.messagingTemplate.convertAndSend(content);
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage());
         }
     }
 
-    private PageFormat getPageFormat(PrinterJob pj) {
-        PageFormat pf = pj.defaultPage();
+    private byte[] renderPrintableToPdf(Printable printable) throws IOException {
+        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
 
-        Paper paper = pf.getPaper();
+        PrintWriter writer = new PrintWriter(byteArrayOutputStream);
 
-        paper.setImageableArea(0, 0, pf.getWidth(), pf.getHeight());
+        writer.println(printable);
 
-        pf.setPaper(paper);
+        writer.flush();
 
-        pf = pj.validatePage(pf);
-
-        return pf;
+        return byteArrayOutputStream.toByteArray();
     }
 }
